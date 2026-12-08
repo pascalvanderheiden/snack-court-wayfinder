@@ -6,7 +6,7 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 
 ## Features
 
-- Pick **Potato chips**, **Popcorn**, **Pretzels**, **Stroopwafels**, **Bitterballen**, or **Kroketten** from the dark-green scoreboard.
+- Pick **Potato chips**, **Popcorn**, **Pretzels**, **Stroopwafels**, **Bitterballen**, **Kroketten**, **Magwinya**, **Phaphatha**, or **Fried mopane worms** from the dark-green scoreboard.
 - See your choice and its total update immediately after a successful save.
 - Keep your vote across reloads and later visits using `localStorage`.
 - Synchronize open tabs; Web Locks coordinate simultaneous votes so only one is accepted.
@@ -17,7 +17,7 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 
 Voting requires available browser storage and Web Locks in a secure context (HTTPS or localhost). The app disables voting and explains the issue rather than claiming an unsaved vote succeeded.
 
-Older three-snack records remain valid: the added totals appear as zero without changing the saved choice. The app normalizes them when reading, without rewriting stored data; a subsequent vote saves the full current lineup.
+Older three- and six-snack records remain valid: the added totals appear as zero without changing the saved choice. The app normalizes them when reading, without rewriting stored data; a subsequent vote saves the full current lineup.
 
 The lineup in `app.js` is configured as release-ordered groups. Add new snacks as another group to retain support for each earlier complete lineup, and keep their stable identifiers and labels aligned with the rows in `index.html`. Storage and lock keys must remain unchanged.
 
@@ -46,7 +46,7 @@ Playwright uses the installed **Microsoft Edge** browser. Tests exercise voting,
 
 The [deployment workflow](.github/workflows/pages.yml) publishes on every push to `main`, including merged pull requests. It also supports **Actions > Deploy Snack Court to GitHub Pages > Run workflow** on `main`.
 
-The workflow uses standard GitHub Actions, not an AI agent: deployment is deterministic and needs no inference credentials. It copies only the four runtime assets into the Pages artifact, then deploys with the `github-pages` environment and scoped Pages/OIDC permissions. Repository sources, tests, and agent skills are not included in the site artifact. Asset URLs are relative so the app works under `/snack-court-wayfinder/`.
+The workflow uses standard GitHub Actions, not an AI agent: deployment is deterministic and needs no inference credentials. It copies only the four runtime assets into the Pages artifact, then deploys with the `github-pages` environment and scoped Pages/OIDC permissions. Repository sources, tests, and agent skills are not included in the site artifact. Asset URLs are relative so the app works under `/snack-court-wayfinder/`. Bump an asset's `?v=` in `index.html` when changing it so the new page does not load an older cached copy.
 
 The repository is public, Pages uses **GitHub Actions** as its publishing source, and the repository's About website links to the live app. No build step, application server, or custom deployment secrets are required.
 

@@ -5,6 +5,7 @@ const LOCK_NAME = 'snack-court-scoreboard';
 const lineupAdditions = [
   { chips: 'Potato chips', popcorn: 'Popcorn', pretzels: 'Pretzels' },
   { stroopwafels: 'Stroopwafels', bitterballen: 'Bitterballen', kroketten: 'Kroketten' },
+  { magwinya: 'Magwinya', phaphatha: 'Phaphatha', 'fried-mopane-worms': 'Fried mopane worms' },
 ];
 const names = Object.assign({}, ...lineupAdditions);
 const supportedLineups = lineupAdditions.map((_, index) =>
