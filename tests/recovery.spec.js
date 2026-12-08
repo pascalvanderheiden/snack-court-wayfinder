@@ -1,19 +1,28 @@
 const { test, expect } = require('@playwright/test');
 
-test('a visitor deliberately resets an unreadable scoreboard and can vote', async ({ page }) => {
+test('a visitor deliberately resets an inconsistent nine-snack scoreboard and can vote', async ({ page }) => {
+  const raw = JSON.stringify({
+    choice: 'magwinya',
+    totals: {
+      chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 0,
+      magwinya: 0, phaphatha: 1, 'fried-mopane-worms': 0,
+    },
+  });
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('snack-court-scoreboard', '{broken'));
+  await page.evaluate(value => localStorage.setItem('snack-court-scoreboard', value), raw);
   await page.reload();
   await expect(page.getByRole('status')).toContainText('unreadable or inconsistent');
   await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
-  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe('{broken');
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(raw);
   await page.getByRole('button', { name: 'Reset unreadable scoreboard' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toContainText('has not voted');
-  await page.getByRole('button', { name: 'Pick Bitterballen' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Bitterballen is saved.');
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBeNull();
+  await expect(page.locator('.score strong')).toHaveText(Array(9).fill('0'));
+  await page.getByRole('button', { name: 'Pick Fried mopane worms' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Bitterballen is saved.');
+  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
   await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeDisabled();
 });
 
@@ -85,10 +94,11 @@ test('retry after a failed write never reports an unsaved vote', async ({ page }
   await page.evaluate(() => { window.writeBlocked = false; });
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('status')).toContainText('has not voted');
-  await page.getByRole('button', { name: 'Pick Bitterballen' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Bitterballen is saved.');
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBeNull();
+  await page.getByRole('button', { name: 'Pick Magwinya' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Bitterballen is saved.');
+  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
 });
 
 test('retry checks that failed coordination is available again', async ({ page }) => {
@@ -108,8 +118,8 @@ test('retry checks that failed coordination is available again', async ({ page }
   await page.evaluate(() => { window.lockBlocked = false; });
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('status')).toContainText('has not voted');
-  await page.getByRole('button', { name: 'Pick Popcorn' }).click();
-  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved');
+  await page.getByRole('button', { name: 'Pick Phaphatha' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
 });
 
 test('keyboard retry recovers when initially unavailable coordination returns', async ({ page }) => {
@@ -131,6 +141,13 @@ test('keyboard retry recovers when initially unavailable coordination returns', 
 });
 
 test('reset waits for coordination and preserves a concurrent valid vote', async ({ context, page }) => {
+  const saved = JSON.stringify({
+    choice: 'phaphatha',
+    totals: {
+      chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 0,
+      magwinya: 0, phaphatha: 1, 'fried-mopane-worms': 0,
+    },
+  });
   await page.addInitScript(() => localStorage.setItem('snack-court-scoreboard', '{broken'));
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeVisible();
@@ -146,19 +163,17 @@ test('reset waits for coordination and preserves a concurrent valid vote', async
   await expect.poll(() => other.evaluate(() => window.lockHeld)).toBe(true);
   await page.getByRole('button', { name: 'Reset unreadable scoreboard' }).click();
   await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeDisabled();
-  await other.evaluate(async () => {
-    localStorage.setItem('snack-court-scoreboard', JSON.stringify({
-      choice: 'kroketten',
-      totals: { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 1 },
-    }));
+  await other.evaluate(async value => {
+    localStorage.setItem('snack-court-scoreboard', value);
     window.releaseLock();
     await window.lockDone;
-  });
-  await expect(page.getByRole('status')).toContainText('Your vote for Kroketten is saved');
+  }, saved);
+  await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
   await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
   await other.reload();
-  await expect(other.getByRole('status')).toContainText('Your vote for Kroketten is saved');
+  await expect(other.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
 });
 
 test('an inconsistent record stays intact when reset fails, then can be recovered', async ({ page }) => {
