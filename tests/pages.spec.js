@@ -18,10 +18,11 @@ test('the deployed scoreboard works beneath a GitHub Pages project path', async 
 
   await page.goto(prefix);
   await expect(page.getByRole('heading', { name: 'The scoreboard.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
+  await expect(page.getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeEnabled();
   await expect(page.locator('.brand')).toHaveAttribute('href', './');
-  await page.getByRole('button', { name: 'Pick Popcorn' }).click();
-  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved.');
+  await page.getByRole('button', { name: 'Pick Kroketten' }).click();
+  await expect(page.getByRole('status')).toContainText('Your vote for Kroketten is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Kroketten is saved.');
 });

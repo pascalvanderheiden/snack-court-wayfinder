@@ -6,7 +6,7 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 
 ## Features
 
-- Pick **Potato chips**, **Popcorn**, or **Pretzels** from the dark-green scoreboard.
+- Pick **Potato chips**, **Popcorn**, **Pretzels**, **Stroopwafels**, **Bitterballen**, or **Kroketten** from the dark-green scoreboard.
 - See your choice and its total update immediately after a successful save.
 - Keep your vote across reloads and later visits using `localStorage`.
 - Synchronize open tabs; Web Locks coordinate simultaneous votes so only one is accepted.
@@ -16,6 +16,10 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 **These are browser-local totals, not a shared leaderboard.** Each retained storage area can save one vote. Clearing storage or using another profile, browser, device, or origin separates or resets it. There are no accounts, admin tools, backend, or server synchronization.
 
 Voting requires available browser storage and Web Locks in a secure context (HTTPS or localhost). The app disables voting and explains the issue rather than claiming an unsaved vote succeeded.
+
+Older three-snack records remain valid: the added totals appear as zero without changing the saved choice. The app normalizes them when reading, without rewriting stored data; a subsequent vote saves the full current lineup.
+
+The lineup in `app.js` is configured as release-ordered groups. Add new snacks as another group to retain support for each earlier complete lineup, and keep their stable identifiers and labels aligned with the rows in `index.html`. Storage and lock keys must remain unchanged.
 
 ## Run locally
 

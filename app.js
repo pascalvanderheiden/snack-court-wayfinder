@@ -2,7 +2,13 @@
 
 const STORAGE_KEY = 'snack-court-scoreboard';
 const LOCK_NAME = 'snack-court-scoreboard';
-const names = { chips: 'Potato chips', popcorn: 'Popcorn', pretzels: 'Pretzels' };
+const lineupAdditions = [
+  { chips: 'Potato chips', popcorn: 'Popcorn', pretzels: 'Pretzels' },
+  { stroopwafels: 'Stroopwafels', bitterballen: 'Bitterballen', kroketten: 'Kroketten' },
+];
+const names = Object.assign({}, ...lineupAdditions);
+const supportedLineups = lineupAdditions.map((_, index) =>
+  Object.keys(Object.assign({}, ...lineupAdditions.slice(0, index + 1))));
 const rows = [...document.querySelectorAll('[data-snack]')];
 const status = document.querySelector('[role="status"]');
 const retryButton = document.querySelector('#retry');
@@ -15,7 +21,7 @@ class InvalidRecordError extends Error {}
 class CoordinationError extends Error {}
 
 function emptyRecord() {
-  return { choice: null, totals: { chips: 0, popcorn: 0, pretzels: 0 } };
+  return { choice: null, totals: Object.fromEntries(Object.keys(names).map(key => [key, 0])) };
 }
 
 function readRecord() {
@@ -27,14 +33,20 @@ function readRecord() {
   } catch {
     throw new InvalidRecordError();
   }
-  if (!record || typeof record !== 'object' || !record.totals ||
-      typeof record.totals !== 'object' ||
-      !(record.choice === null || (typeof record.choice === 'string' && Object.hasOwn(names, record.choice))) ||
-      Object.keys(record.totals).length !== 3 ||
-      !Object.keys(names).every(key => record.totals[key] === (record.choice === key ? 1 : 0))) {
+  if (!record || typeof record !== 'object' || Array.isArray(record) ||
+      Object.keys(record).length !== 2 || !Object.hasOwn(record, 'choice') ||
+      !Object.hasOwn(record, 'totals') || !record.totals ||
+      typeof record.totals !== 'object' || Array.isArray(record.totals)) {
     throw new InvalidRecordError();
   }
-  return record;
+  const totalKeys = Object.keys(record.totals);
+  const lineup = supportedLineups.find(keys =>
+    totalKeys.length === keys.length && keys.every(key => Object.hasOwn(record.totals, key)));
+  if (!lineup || !(record.choice === null || lineup.includes(record.choice)) ||
+      !lineup.every(key => record.totals[key] === (record.choice === key ? 1 : 0))) {
+    throw new InvalidRecordError();
+  }
+  return { choice: record.choice, totals: { ...emptyRecord().totals, ...record.totals } };
 }
 
 function render(record) {
