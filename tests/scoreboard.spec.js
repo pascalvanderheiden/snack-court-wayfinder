@@ -7,12 +7,24 @@ const snacks = [
   ['stroopwafels', 'Stroopwafels'],
   ['bitterballen', 'Bitterballen'],
   ['kroketten', 'Kroketten'],
+  ['magwinya', 'Magwinya'],
+  ['phaphatha', 'Phaphatha'],
+  ['fried-mopane-worms', 'Fried mopane worms'],
 ];
+const threeZeroTotals = { chips: 0, popcorn: 0, pretzels: 0 };
+const sixZeroTotals = { ...threeZeroTotals, stroopwafels: 0, bitterballen: 0, kroketten: 0 };
+const nineZeroTotals = Object.fromEntries(snacks.map(([id]) => [id, 0]));
+
+async function storedRecord(page) {
+  return page.evaluate(() => localStorage.getItem('snack-court-scoreboard'));
+}
 
 async function expectBallot(page, choice) {
-  await expect(page.getByRole('listitem')).toHaveCount(6);
+  const scoreboard = page.getByRole('list', { name: 'Snack scoreboard' });
+  await expect(scoreboard.getByRole('listitem')).toHaveCount(9);
+  await expect(scoreboard.getByRole('button')).toHaveCount(9);
   for (const [id, name] of snacks) {
-    const row = page.locator(`[data-snack="${id}"]`);
+    const row = scoreboard.getByRole('listitem').and(page.locator(`[data-snack="${id}"]`));
     await expect(row).toHaveCount(1);
     await expect(row.locator('.snack-name')).toContainText(name);
     await expect(row.locator('.score strong')).toHaveText(choice === id ? '1' : '0');
@@ -30,98 +42,65 @@ async function expectBallot(page, choice) {
   }
 }
 
-test('a fresh browser can save Stroopwafels with the other snacks at zero', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('listitem')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Pick Stroopwafels' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Stroopwafels is saved.');
-  await expect(page.locator('.score strong')).toHaveText(['0', '0', '0', '1', '0', '0']);
-  await expect(page.getByRole('listitem').filter({ hasText: 'Stroopwafels' }).getByText('Your pick')).toBeVisible();
-  for (const button of await page.getByRole('button', { name: /^Pick / }).all()) {
-    await expect(button).toBeDisabled();
-  }
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')))).toEqual({
-    choice: 'stroopwafels',
-    totals: { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 1, bitterballen: 0, kroketten: 0 },
+async function expectSavedVote(page, id, name) {
+  await expect(page.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+  await expectBallot(page, id);
+  expect(JSON.parse(await storedRecord(page))).toEqual({
+    choice: id,
+    totals: { ...nineZeroTotals, [id]: 1 },
   });
-  await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Stroopwafels is saved.');
-});
+}
 
-test('a fresh browser can save a vote and restore it after reload', async ({ page }) => {
+test('a fresh browser shows exactly nine snacks with accessible Pick controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The scoreboard.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Pick Popcorn' }).click();
-  await expect(page.getByRole('status')).toContainText('Popcorn');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Popcorn' })).toContainText('1');
-  await page.reload();
-  await expect(page.getByRole('status')).toContainText('Popcorn');
-  await expect(page.getByRole('button', { name: 'Pick Pretzels' })).toBeDisabled();
-});
-
-test('a fresh browser shows each configured snack exactly once', async ({ page }) => {
-  await page.goto('/');
   await expect(page.getByRole('status')).toHaveText('Your browser has not voted yet.');
   await expectBallot(page, null);
 });
 
 for (const [id, name] of snacks) {
-  test(`one ${name} choice is saved despite repeated clicks`, async ({ page }) => {
+  test(`one ${name} vote is saved despite repeated clicks and survives reload`, async ({ page }) => {
     await page.goto('/');
-    const pick = page.getByRole('button', { name: `Pick ${name}` });
+    const pick = page.getByRole('button', { name: `Pick ${name}`, exact: true });
     await pick.dblclick({ force: true });
-    await expect(page.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
-    await expectBallot(page, id);
+    await expectSavedVote(page, id, name);
     await page.reload();
-    await expect(page.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
-    await expectBallot(page, id);
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')));
-    expect(saved.choice).toBe(id);
-    expect(saved.totals).toEqual(Object.fromEntries(snacks.map(([key]) => [key, key === id ? 1 : 0])));
+    await expectSavedVote(page, id, name);
   });
 }
 
-for (const choice of [null, 'chips', 'popcorn', 'pretzels']) {
-  test(`the original three-snack record with ${choice || 'no'} choice remains usable`, async ({ page }) => {
-    const legacy = {
-      choice,
-      totals: {
-        chips: choice === 'chips' ? 1 : 0,
-        popcorn: choice === 'popcorn' ? 1 : 0,
-        pretzels: choice === 'pretzels' ? 1 : 0,
-      },
-    };
-    await page.goto('/');
-    await page.evaluate(record => localStorage.setItem('snack-court-scoreboard', JSON.stringify(record)), legacy);
-    await page.reload();
-    const name = snacks.find(([id]) => id === choice)?.[1];
-    await expect(page.getByRole('status')).toHaveText(name
-      ? `Your vote for ${name} is saved.`
-      : 'Your browser has not voted yet.');
-    await expectBallot(page, choice);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')))).toEqual(legacy);
-    await page.reload();
-    await expectBallot(page, choice);
-
-    if (choice === null) {
-      await page.getByRole('button', { name: 'Pick Kroketten' }).click();
-      await expect(page.getByRole('status')).toHaveText('Your vote for Kroketten is saved.');
-      await expectBallot(page, 'kroketten');
-      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')))).toEqual({
-        choice: 'kroketten',
-        totals: { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 1 },
-      });
+for (const [lineup, totals, nextId, nextName] of [
+  ['original three-snack', threeZeroTotals, 'kroketten', 'Kroketten'],
+  ['Dutch six-snack', sixZeroTotals, 'magwinya', 'Magwinya'],
+]) {
+  for (const choice of [null, ...Object.keys(totals)]) {
+    test(`the ${lineup} record with ${choice || 'no'} choice is read without rewriting it`, async ({ page }) => {
+      const raw = JSON.stringify({ totals: choice ? { ...totals, [choice]: 1 } : totals, choice }, null, 2);
+      await page.goto('/');
+      await page.evaluate(value => localStorage.setItem('snack-court-scoreboard', value), raw);
       await page.reload();
-      await expectBallot(page, 'kroketten');
-    }
-  });
+
+      const name = snacks.find(([id]) => id === choice)?.[1];
+      await expect(page.getByRole('status')).toHaveText(name
+        ? `Your vote for ${name} is saved.`
+        : 'Your browser has not voted yet.');
+      await expectBallot(page, choice);
+      expect(await storedRecord(page)).toBe(raw);
+
+      if (choice === null) {
+        await page.getByRole('button', { name: `Pick ${nextName}`, exact: true }).click();
+        await expectSavedVote(page, nextId, nextName);
+        await page.reload();
+        await expectSavedVote(page, nextId, nextName);
+      }
+    });
+  }
 }
 
 test('simultaneous tabs accept one vote from a legacy ballot, and a new tab restores it', async ({ context, page }) => {
+  const legacy = JSON.stringify({ choice: null, totals: threeZeroTotals });
   await page.goto('/');
-  await page.evaluate(() => localStorage.setItem('snack-court-scoreboard', JSON.stringify({
-    choice: null, totals: { chips: 0, popcorn: 0, pretzels: 0 },
-  })));
+  await page.evaluate(value => localStorage.setItem('snack-court-scoreboard', value), legacy);
   await page.reload();
   const second = await context.newPage();
   await second.goto('/');
@@ -132,18 +111,19 @@ test('simultaneous tabs accept one vote from a legacy ballot, and a new tab rest
     });
   }));
   await Promise.all([
-    page.getByRole('button', { name: 'Pick Stroopwafels' }).click(),
+    page.getByRole('button', { name: 'Pick Magwinya' }).click(),
     second.getByRole('button', { name: 'Pick Pretzels' }).click(),
   ]);
+  expect(await storedRecord(page)).toBe(legacy);
   await page.evaluate(() => window.releaseScoreboardLock());
   await expect(page.getByRole('status')).toContainText('is saved');
   await expect(second.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
   const third = await context.newPage();
   await third.goto('/');
   await expect(third.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
-  const scores = await third.locator('.score strong').allTextContents();
-  expect(scores.filter(score => score === '1')).toHaveLength(1);
-  expect(scores.filter(score => score === '0')).toHaveLength(5);
+  const { choice } = JSON.parse(await storedRecord(third));
+  expect(['magwinya', 'pretzels']).toContain(choice);
+  await expectSavedVote(third, choice, snacks.find(([id]) => id === choice)[1]);
 });
 
 test('a failed coordination request disables voting with an explanation', async ({ page }) => {
@@ -164,8 +144,9 @@ test('a damaged record appearing after load is not overwritten by a vote', async
   await page.getByRole('button', { name: 'Pick Popcorn' }).click();
   await expect(page.getByRole('status')).toContainText('unreadable or inconsistent');
   await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
-  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe('damaged');
+  expect(await storedRecord(page)).toBe('damaged');
 });
+
 test('missing safe coordination disables voting before a choice', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
   await page.goto('/');
@@ -195,19 +176,7 @@ test('failed write does not claim or display a saved vote', async ({ page }) => 
   await expect(page.getByRole('status')).toContainText('has not voted');
 });
 
-const sixZeroTotals = { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 0 };
-
-test('a saved six-snack record with no choice still allows a vote', async ({ page }) => {
-  await page.addInitScript(totals => localStorage.setItem('snack-court-scoreboard', JSON.stringify({
-    choice: null, totals,
-  })), sixZeroTotals);
-  await page.goto('/');
-  await expectBallot(page, null);
-  await page.getByRole('button', { name: 'Pick Bitterballen' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Bitterballen is saved.');
-  await expectBallot(page, 'bitterballen');
-});
-
+const eightTotals = { ...sixZeroTotals, magwinya: 0, phaphatha: 0 };
 for (const [description, raw] of [
   ['malformed JSON', '{not json'],
   ['an array record', '[]'],
@@ -222,16 +191,30 @@ for (const [description, raw] of [
   ['a partially expanded lineup', JSON.stringify({
     choice: null, totals: { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0 },
   })],
-  ['a missing current total', JSON.stringify({
+  ['a missing Dutch total', JSON.stringify({
     choice: null, totals: { chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0 },
+  })],
+  ['only one of the Botswana totals', JSON.stringify({
+    choice: null, totals: { ...sixZeroTotals, phaphatha: 0 },
+  })],
+  ['a missing current total', JSON.stringify({ choice: null, totals: eightTotals })],
+  ['a same-size lineup with an unexpected total', JSON.stringify({
+    choice: null, totals: { ...eightTotals, unknown: 0 },
   })],
   ['a new choice in a legacy lineup', JSON.stringify({
     choice: 'kroketten', totals: { chips: 0, popcorn: 0, pretzels: 0 },
   })],
+  ['a Botswana choice in the Dutch lineup', JSON.stringify({ choice: 'magwinya', totals: sixZeroTotals })],
   ['a choice with no vote', JSON.stringify({ choice: 'bitterballen', totals: sixZeroTotals })],
   ['a vote without a choice', JSON.stringify({ choice: null, totals: { ...sixZeroTotals, kroketten: 1 } })],
-  ['two current votes', JSON.stringify({
+  ['two Dutch-lineup votes', JSON.stringify({
     choice: 'stroopwafels', totals: { ...sixZeroTotals, stroopwafels: 1, bitterballen: 1 },
+  })],
+  ['a vote on the wrong snack', JSON.stringify({
+    choice: 'magwinya', totals: { ...nineZeroTotals, phaphatha: 1 },
+  })],
+  ['two current votes', JSON.stringify({
+    choice: 'magwinya', totals: { ...nineZeroTotals, magwinya: 1, phaphatha: 1 },
   })],
   ['a nonnumeric total', JSON.stringify({ choice: 'kroketten', totals: { ...sixZeroTotals, kroketten: '1' } })],
 ]) {
@@ -239,12 +222,14 @@ for (const [description, raw] of [
     await page.addInitScript(value => localStorage.setItem('snack-court-scoreboard', value), raw);
     await page.goto('/');
     await expect(page.getByRole('status')).toContainText('unreadable or inconsistent');
-    await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeDisabled();
+    const picks = page.getByRole('button', { name: /^Pick / });
+    await expect(picks).toHaveCount(9);
+    for (const pick of await picks.all()) await expect(pick).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Retry' })).toBeHidden();
-    await expect(page.locator('.score strong')).toHaveText(['—', '—', '—', '—', '—', '—']);
-    expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(raw);
+    await expect(page.locator('.score strong')).toHaveText(Array(9).fill('—'));
+    await expect(page.locator('.chosen:visible')).toHaveCount(0);
+    expect(await storedRecord(page)).toBe(raw);
   });
 }
 
@@ -278,26 +263,49 @@ for (const [index, [id, name]] of snacks.entries()) {
   });
 }
 
-test('all six snacks can be reached by keyboard on a narrow screen', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto('/');
-  for (const width of [320, 280]) {
-    await page.setViewportSize({ width, height: 700 });
-    expect(await page.locator('.snack').evaluateAll(rows => rows.every(row => {
-      const name = row.querySelector('.snack-name');
-      const score = row.querySelector('.score').getBoundingClientRect();
-      const button = row.querySelector('button').getBoundingClientRect();
-      return name.scrollWidth <= name.clientWidth && score.right <= button.left &&
-        button.left >= 0 && button.right <= innerWidth;
-    }))).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  }
-  await page.keyboard.press('Tab');
-  for (const snack of ['Potato chips', 'Popcorn', 'Pretzels', 'Stroopwafels', 'Bitterballen', 'Kroketten']) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: `Pick ${snack}` })).toBeFocused();
-  }
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toContainText('Kroketten');
+async function expectScoreboardFits(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+  const clipped = await page.locator('.snack').evaluateAll(rows => rows.filter(row => {
+    const name = row.querySelector('.snack-name');
+    const score = row.querySelector('.score').getBoundingClientRect();
+    const button = row.querySelector('button').getBoundingClientRect();
+    const label = name.getBoundingClientRect();
+    if (name.scrollWidth > name.clientWidth || label.right > score.left ||
+        score.right > button.left || button.left < 0 || button.right > innerWidth) return true;
+    if (row.dataset.snack !== 'fried-mopane-worms') return false;
+
+    const bounds = row.getBoundingClientRect();
+    const chosen = name.querySelector('.chosen:not([hidden])');
+    const range = document.createRange();
+    for (const text of [name.firstChild, chosen?.firstChild].filter(Boolean)) {
+      for (const word of text.textContent.matchAll(/\S+/g)) {
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const rects = range.getClientRects();
+        if (rects.length !== 1) return true;
+        const { left, right, top, bottom } = rects[0];
+        if (left < label.left - 1 || right > label.right + 1 ||
+            top < bounds.top - 1 || bottom > bounds.bottom + 1) return true;
+      }
+    }
+    return false;
+  }).map(row => row.dataset.snack));
+  expect(clipped).toEqual([]);
+}
+
+for (const width of [280, 320, 1280]) {
+  test(`all nine picks are reachable and the long name fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/');
+    await expectScoreboardFits(page);
+    await page.keyboard.press('Tab');
+    for (const [, name] of snacks) {
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: `Pick ${name}`, exact: true })).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+    await expect(page.locator('[data-snack="fried-mopane-worms"]').getByText('Your pick')).toBeVisible();
+    await expectScoreboardFits(page);
+  });
+}

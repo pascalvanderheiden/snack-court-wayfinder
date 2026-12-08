@@ -52,6 +52,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset:
   .score span { font-size: 9px; }
   button { min-height: 44px; }
 }
+@media (max-width: 360px) {
+  .snack { grid-template-columns: 28px minmax(0, 1fr) 44px 48px; gap: 6px; }
+  .snack-icon { font-size: 24px; }
+}
 @media (max-width: 320px) {
   h1 { font-size: min(48px, 14vw); }
 }
