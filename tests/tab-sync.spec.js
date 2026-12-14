@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 async function openSynced(page) {
   await page.goto('/');
@@ -10,14 +10,14 @@ test('a vote appears in another open tab without a reload', async ({ context, pa
   await openSynced(second);
 
   await page.getByRole('button', { name: 'Pick Fried mopane worms' }).click();
-  await expect(second.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+  await expect(second.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
   await expect(second.locator('.score strong')).toHaveText([...Array(8).fill('0'), '1']);
   await expect(second.getByRole('listitem').filter({ hasText: 'Fried mopane worms' }).getByText('Your pick')).toBeVisible();
   await expect(second.getByRole('button', { name: 'Pick Pretzels' })).toBeEnabled();
   await expect(second.getByRole('button', { name: 'Pick Magwinya' })).toBeEnabled();
   await expect(second.getByRole('button', { name: 'Pick Fried mopane worms' })).toBeDisabled();
   await second.getByRole('button', { name: 'Pick Pretzels' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Pretzels is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Pretzels is saved.');
   await expect(page.locator('.score strong')).toHaveText(['0', '0', '1', ...Array(6).fill('0')]);
   await expect(page.getByRole('button', { name: 'Pick Fried mopane worms' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Pick Pretzels' })).toBeDisabled();
@@ -32,13 +32,13 @@ test('removing saved data updates the open scoreboard and a later tab', async ({
   await expect(second.getByRole('status')).toContainText('Pretzels');
 
   await second.evaluate(() => localStorage.removeItem('snack-court-scoreboard'));
-  await expect(page.getByRole('status')).toHaveText('Your browser has not voted yet.');
+  await expect(page.getByRole('status')).toContainText('Your browser has not voted yet.');
   await expect(page.getByRole('listitem').filter({ hasText: 'Pretzels' }).locator('.score strong')).toHaveText('0');
   await expect(page.getByRole('button', { name: 'Pick Pretzels' })).toBeEnabled();
 
   const third = await context.newPage();
   await openSynced(third);
-  await expect(third.getByRole('status')).toHaveText('Your browser has not voted yet.');
+  await expect(third.getByRole('status')).toContainText('Your browser has not voted yet.');
 });
 
 test('malformed external data blocks voting without presenting a stale result as saved', async ({ context, page }) => {
@@ -70,7 +70,7 @@ test('malformed external data blocks voting without presenting a stale result as
 test('simultaneous Dutch and Botswana snack replacements converge on the one saved result', async ({ context, page }) => {
   await openSynced(page);
   await page.getByRole('button', { name: 'Pick Popcorn' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved.');
   const second = await context.newPage();
   await openSynced(second);
   const holder = await context.newPage();
@@ -106,7 +106,7 @@ test('simultaneous Dutch and Botswana snack replacements converge on the one sav
   });
   const name = saved.choice === 'magwinya' ? 'Magwinya' : 'Bitterballen';
   for (const tab of [page, second, holder, third]) {
-    await expect(tab.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+    await expect(tab.getByRole('status')).toContainText(`Your vote for ${name} is saved.`);
     expect((await tab.locator('.score strong').allTextContents()).sort()).toEqual([...Array(8).fill('0'), '1']);
   }
   const winner = third.locator(`[data-snack="${saved.choice}"]`);
@@ -135,11 +135,11 @@ test('storage changes cannot enable a ballot while a vote waits for coordination
   })));
   await expect(page.getByRole('status')).toContainText('Pretzels');
   await second.evaluate(() => localStorage.clear());
-  await expect(page.getByRole('status')).toHaveText('Your browser has not voted yet.');
+  await expect(page.getByRole('status')).toContainText('Your browser has not voted yet.');
   await expect(page.getByRole('button', { name: 'Pick Potato chips' })).toBeDisabled();
   await second.evaluate(() => window.releaseTestLock());
-  await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
-  await expect(second.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Phaphatha is saved.');
+  await expect(second.getByRole('status')).toContainText('Your vote for Phaphatha is saved.');
 });
 
 test('a storage read failure hides stale results and remains blocked after a later change', async ({ context, page }) => {
@@ -160,8 +160,25 @@ test('a storage read failure hides stale results and remains blocked after a lat
   await second.evaluate(() => localStorage.setItem('snack-court-scoreboard', JSON.stringify({
     choice: null, totals: { chips: 0, popcorn: 0, pretzels: 0 },
   })));
+  for (const event of ['focus', 'pageshow', 'visibilitychange']) {
+    await page.evaluate(type => {
+      if (type === 'visibilitychange') document.dispatchEvent(new Event(type));
+      else window.dispatchEvent(new Event(type));
+    }, event);
+    await expect(page.getByRole('status')).toContainText('storage');
+    await expect(page.locator('.score strong')).toHaveText(Array(9).fill('—'));
+    await expect(page.locator('.chosen:visible')).toHaveCount(0);
+    for (const pick of await page.getByRole('button', { name: /^Pick / }).all()) await expect(pick).toBeDisabled();
+  }
+  await context.clock.fastForward(12 * 60 * 60 * 1000);
   await expect(page.getByRole('status')).toContainText('storage');
-  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
+  await expect(page.locator('.score strong')).toHaveText(Array(9).fill('—'));
+  await expect(page.locator('.chosen:visible')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('status')).toContainText('has not voted');
+  await expect(page.locator('.score strong')).toHaveText(Array(9).fill('0'));
+  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
 });
 
 test('a failed storage update cannot leave a pending vote to be saved after the failure', async ({ context, page }) => {

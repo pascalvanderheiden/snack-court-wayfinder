@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#153d30">
   <title>Snack Court · The scoreboard</title>
   <link rel="stylesheet" href="./style.css?v=3">
-  <script src="./app.js?v=4" defer></script>
-  <script src="./tab-sync.js?v=2" defer></script>
+  <script src="./app.js?v=5" defer></script>
+  <script src="./tab-sync.js?v=3" defer></script>
 </head>
 <body>
   <main class="court">
     <header class="masthead">
       <a class="brand" href="./">✦ snack court</a>
-      <span class="masthead-note">One browser · one vote</span>
+      <span class="masthead-note">One browser · one daily pick</span>
     </header>
     <section aria-labelledby="title">
       <div class="intro">
@@ -21,7 +21,7 @@
           <p class="eyebrow">The local snack league</p>
           <h1 id="title">The scoreboard.</h1>
         </div>
-        <p class="intro-copy">Make your pick and watch your browser’s score change. This is your local board, not a global tally.</p>
+        <p class="intro-copy">Pick tomorrow’s snack and change your mind throughout today, until midnight in your timezone. This is your browser-local board, not a shared tally.</p>
       </div>
       <ul class="scoreboard" aria-label="Snack scoreboard">
         <li class="snack" data-snack="chips">
@@ -80,12 +80,13 @@
         </li>
       </ul>
       <div class="footnote">
+        <p id="selection-window">Checking tomorrow’s snack date in your timezone…</p>
         <p role="status" aria-live="polite">Checking your browser’s scoreboard…</p>
         <div class="recovery" aria-label="Scoreboard recovery">
           <button type="button" id="retry" hidden>Retry</button>
           <button type="button" id="reset" hidden>Reset unreadable scoreboard</button>
         </div>
-        <p>One saved choice per browser storage area. Clearing browser data or changing profiles, browsers, or devices can reset or separate your vote.</p>
+        <p>One saved choice for tomorrow per browser storage area. A fresh selection day opens at your local midnight. Clearing browser data or changing profiles, browsers, or devices can reset or separate your choice.</p>
       </div>
     </section>
   </main>

@@ -8,17 +8,20 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 
 - Pick **Potato chips**, **Popcorn**, **Pretzels**, **Stroopwafels**, **Bitterballen**, **Kroketten**, **Magwinya**, **Phaphatha**, or **Fried mopane worms** from the dark-green scoreboard.
 - See your choice and its total update immediately after a successful save.
-- Keep your vote across reloads and later visits using `localStorage`.
+- Choose tomorrow’s snack throughout today, with changes open until midnight in your browser’s local timezone.
+- Keep today’s choice across reloads using `localStorage`.
 - Change your snack with the same Pick controls; each successful save replaces your previous choice.
 - Synchronize open tabs; Web Locks serialize changes so every tab converges on one saved choice.
 - Recover from storage failures with retry, or explicitly reset unreadable data.
 - Use keyboard-accessible controls and a responsive layout.
 
-**These are browser-local totals, not a shared leaderboard.** Each retained storage area can save one vote. Clearing storage or using another profile, browser, device, or origin separates or resets it. There are no accounts, admin tools, backend, or server synchronization.
+**These are browser-local totals, not a shared leaderboard.** Each retained storage area saves one choice, not a history or a global tally. At local midnight, the previous target date closes and the board opens for the following day’s snack. The previous record stays in storage until a successful choice replaces it, but an expired choice no longer appears as tomorrow’s selection. Clearing storage or using another profile, browser, device, or origin separates or resets it. There are no accounts, admin tools, backend, or server synchronization.
 
 Voting requires available browser storage and Web Locks in a secure context (HTTPS or localhost). The app disables voting and explains the issue rather than claiming an unsaved vote succeeded.
 
-Older three- and six-snack records remain valid: the added totals appear as zero without changing the saved choice. The app normalizes them when reading, without rewriting stored data; a subsequent vote saves the full current lineup.
+Older undated three-, six-, and nine-snack records remain valid. Missing totals appear as zero without rewriting stored data. An undated choice appears in the active selection window until its first successful replacement saves the full current lineup with `selectionDay` and `snackDate` calendar dates. Dated records must identify consecutive calendar dates; invalid or inconsistent data requires the existing explicit reset flow.
+
+The app uses local calendar dates and the next local midnight, not UTC date slicing or a fixed 24-hour duration. An open page refreshes its window at midnight and on resume or focus. A choice queued behind another tab’s lock cannot cross into another selection day: the app asks you to choose again for the displayed target date.
 
 The lineup in `app.js` is configured as release-ordered groups. Add new snacks as another group to retain support for each earlier complete lineup, and keep their stable identifiers and labels aligned with the rows in `index.html`. Storage and lock keys must remain unchanged.
 
