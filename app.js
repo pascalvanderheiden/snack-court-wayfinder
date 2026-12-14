@@ -57,7 +57,7 @@ function render(record) {
     const key = row.dataset.snack;
     row.querySelector('.score strong').textContent = record.totals[key];
     row.querySelector('.chosen').hidden = record.choice !== key;
-    row.querySelector('button').disabled = busy || blocked || record.choice !== null;
+    row.querySelector('button').disabled = busy || blocked || record.choice === key;
   }
   status.textContent = record.choice
     ? `Your vote for ${names[record.choice]} is saved.`
@@ -154,20 +154,21 @@ async function vote(choice) {
   busy = true;
   for (const row of rows) row.querySelector('button').disabled = true;
   let operationError;
+  let record;
   try {
     await navigator.locks.request(LOCK_NAME, async () => {
       try {
         if (blocked) return;
         const current = readRecord();
-        if (current.choice !== null) {
-          render(current);
+        if (current.choice === choice) {
+          record = current;
           return;
         }
         const next = emptyRecord();
         next.choice = choice;
         next.totals[choice] = 1;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        render(next);
+        record = next;
       } catch (error) {
         operationError = error;
         throw error;
@@ -180,6 +181,7 @@ async function vote(choice) {
     retryButton.disabled = false;
     resetButton.disabled = false;
   }
+  if (record && !blocked) render(record);
 }
 
 for (const row of rows) {

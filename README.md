@@ -9,7 +9,8 @@ A small, interactive snack vote built with vanilla HTML, CSS, and JavaScript.
 - Pick **Potato chips**, **Popcorn**, **Pretzels**, **Stroopwafels**, **Bitterballen**, **Kroketten**, **Magwinya**, **Phaphatha**, or **Fried mopane worms** from the dark-green scoreboard.
 - See your choice and its total update immediately after a successful save.
 - Keep your vote across reloads and later visits using `localStorage`.
-- Synchronize open tabs; Web Locks coordinate simultaneous votes so only one is accepted.
+- Change your snack with the same Pick controls; each successful save replaces your previous choice.
+- Synchronize open tabs; Web Locks serialize changes so every tab converges on one saved choice.
 - Recover from storage failures with retry, or explicitly reset unreadable data.
 - Use keyboard-accessible controls and a responsive layout.
 
@@ -40,7 +41,7 @@ npm ci
 npm test
 ```
 
-Playwright uses the installed **Microsoft Edge** browser. Tests exercise voting, reloads, concurrent tabs, storage failures, recovery, keyboard interaction, and deployment beneath a project URL. Tests start and stop their own local server; stop any manually running server on port 4173 first.
+Playwright uses the installed **Microsoft Edge** browser by default. To use another Chromium executable, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its absolute path. In a sandbox with a global HTTP proxy, set `NO_PROXY=127.0.0.1,localhost` and `NODE_USE_ENV_PROXY=0` for the local test server. Tests exercise voting, reloads, concurrent tabs, storage failures, recovery, keyboard interaction, and deployment beneath a project URL. Tests start and stop their own local server; stop any manually running server on port 4173 first.
 
 ## GitHub Pages deployment
 

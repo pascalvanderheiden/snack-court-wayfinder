@@ -29,10 +29,10 @@ async function expectBallot(page, choice) {
     await expect(row.locator('.snack-name')).toContainText(name);
     await expect(row.locator('.score strong')).toHaveText(choice === id ? '1' : '0');
     const pick = row.getByRole('button', { name: `Pick ${name}`, exact: true });
-    if (choice === null) {
-      await expect(pick).toBeEnabled();
-    } else {
+    if (choice === id) {
       await expect(pick).toBeDisabled();
+    } else {
+      await expect(pick).toBeEnabled();
     }
     if (choice === id) {
       await expect(row.getByText('Your pick')).toBeVisible();
@@ -50,6 +50,16 @@ async function expectSavedVote(page, id, name) {
     totals: { ...nineZeroTotals, [id]: 1 },
   });
 }
+
+test('a snack choice can be replaced repeatedly without accumulating votes', async ({ page }) => {
+  await page.goto('/');
+  for (const [id, name] of [snacks[0], snacks[1], snacks[0]]) {
+    await page.getByRole('button', { name: `Pick ${name}`, exact: true }).click();
+    await expectSavedVote(page, id, name);
+  }
+  await page.reload();
+  await expectSavedVote(page, 'chips', 'Potato chips');
+});
 
 test('a fresh browser shows exactly nine snacks with accessible Pick controls', async ({ page }) => {
   await page.goto('/');
@@ -87,17 +97,15 @@ for (const [lineup, totals, nextId, nextName] of [
       await expectBallot(page, choice);
       expect(await storedRecord(page)).toBe(raw);
 
-      if (choice === null) {
-        await page.getByRole('button', { name: `Pick ${nextName}`, exact: true }).click();
-        await expectSavedVote(page, nextId, nextName);
-        await page.reload();
-        await expectSavedVote(page, nextId, nextName);
-      }
+      await page.getByRole('button', { name: `Pick ${nextName}`, exact: true }).click();
+      await expectSavedVote(page, nextId, nextName);
+      await page.reload();
+      await expectSavedVote(page, nextId, nextName);
     });
   }
 }
 
-test('simultaneous tabs accept one vote from a legacy ballot, and a new tab restores it', async ({ context, page }) => {
+test('simultaneous tabs serialize replacements from a legacy ballot, and a new tab restores it', async ({ context, page }) => {
   const legacy = JSON.stringify({ choice: null, totals: threeZeroTotals });
   await page.goto('/');
   await page.evaluate(value => localStorage.setItem('snack-court-scoreboard', value), legacy);
@@ -115,15 +123,34 @@ test('simultaneous tabs accept one vote from a legacy ballot, and a new tab rest
     second.getByRole('button', { name: 'Pick Pretzels' }).click(),
   ]);
   expect(await storedRecord(page)).toBe(legacy);
-  await page.evaluate(() => window.releaseScoreboardLock());
-  await expect(page.getByRole('status')).toContainText('is saved');
-  await expect(second.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
+  const { choice } = await page.evaluate(() => {
+    window.releaseScoreboardLock();
+    return navigator.locks.request('snack-court-scoreboard', () =>
+      JSON.parse(localStorage.getItem('snack-court-scoreboard')));
+  });
+  expect(['magwinya', 'pretzels']).toContain(choice);
+  const name = snacks.find(([id]) => id === choice)[1];
+  await expectSavedVote(page, choice, name);
+  await expectSavedVote(second, choice, name);
   const third = await context.newPage();
   await third.goto('/');
-  await expect(third.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
-  const { choice } = JSON.parse(await storedRecord(third));
-  expect(['magwinya', 'pretzels']).toContain(choice);
-  await expectSavedVote(third, choice, snacks.find(([id]) => id === choice)[1]);
+  await expectSavedVote(third, choice, name);
+});
+
+test('keyboard activation replaces a saved choice and duplicate clicks keep one vote', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pick Potato chips', exact: true }).click();
+  await expectSavedVote(page, 'chips', 'Potato chips');
+  const popcorn = page.getByRole('button', { name: 'Pick Popcorn', exact: true });
+  await popcorn.focus();
+  await page.keyboard.press('Space');
+  await expectSavedVote(page, 'popcorn', 'Popcorn');
+  const chips = page.getByRole('button', { name: 'Pick Potato chips', exact: true });
+  await chips.focus();
+  await page.keyboard.press('Enter');
+  await expectSavedVote(page, 'chips', 'Potato chips');
+  await popcorn.dblclick({ force: true });
+  await expectSavedVote(page, 'popcorn', 'Popcorn');
 });
 
 test('a failed coordination request disables voting with an explanation', async ({ page }) => {
@@ -245,7 +272,7 @@ test('saved vote survives a new browser session with retained storage', async ({
   const returned = await next.newPage();
   await returned.goto('/');
   await expect(returned.getByRole('status')).toContainText('Stroopwafels');
-  await expect(returned.getByRole('button', { name: 'Pick Potato chips' })).toBeDisabled();
+  await expect(returned.getByRole('button', { name: 'Pick Potato chips' })).toBeEnabled();
   await next.close();
 });
 

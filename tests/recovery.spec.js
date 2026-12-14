@@ -23,7 +23,7 @@ test('a visitor deliberately resets an inconsistent nine-snack scoreboard and ca
   await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
   await page.reload();
   await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
-  await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeEnabled();
 });
 
 test('retry restores voting after blocked storage becomes available', async ({ page }) => {
@@ -101,6 +101,43 @@ test('retry after a failed write never reports an unsaved vote', async ({ page }
   await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
 });
 
+test('failed replacement preserves the saved choice and retry restores replacement controls', async ({ page }) => {
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    window.writeBlocked = false;
+    Storage.prototype.setItem = function (key, value) {
+      if (window.writeBlocked) throw new DOMException('full', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Pick Popcorn', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
+  const saved = await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'));
+  await page.evaluate(() => { window.writeBlocked = true; });
+  await page.getByRole('button', { name: 'Pick Magwinya', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('could not be saved');
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
+  await expect(page.locator('.score strong')).toHaveText(['0', '1', ...Array(7).fill('0')]);
+  await expect(page.locator('[data-snack="popcorn"] .chosen')).toBeVisible();
+  await expect(page.locator('[data-snack="magwinya"] .chosen')).toBeHidden();
+  for (const pick of await page.getByRole('button', { name: /^Pick / }).all()) {
+    await expect(pick).toBeDisabled();
+  }
+  await page.evaluate(() => { window.writeBlocked = false; });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
+  await expect(page.getByRole('button', { name: 'Pick Popcorn', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Pick Magwinya', exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
+  await page.getByRole('button', { name: 'Pick Magwinya', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.locator('.score strong')).toHaveText([...Array(6).fill('0'), '1', '0', '0']);
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.getByRole('button', { name: 'Pick Popcorn', exact: true })).toBeEnabled();
+});
+
 test('retry checks that failed coordination is available again', async ({ page }) => {
   await page.addInitScript(() => {
     const request = navigator.locks.request.bind(navigator.locks);
@@ -170,7 +207,7 @@ test('reset waits for coordination and preserves a concurrent valid vote', async
   }, saved);
   await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
   await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
   await other.reload();
   await expect(other.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
