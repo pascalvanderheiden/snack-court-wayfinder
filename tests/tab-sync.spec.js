@@ -13,8 +13,14 @@ test('a vote appears in another open tab without a reload', async ({ context, pa
   await expect(second.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
   await expect(second.locator('.score strong')).toHaveText([...Array(8).fill('0'), '1']);
   await expect(second.getByRole('listitem').filter({ hasText: 'Fried mopane worms' }).getByText('Your pick')).toBeVisible();
-  await expect(second.getByRole('button', { name: 'Pick Pretzels' })).toBeDisabled();
-  await expect(second.getByRole('button', { name: 'Pick Magwinya' })).toBeDisabled();
+  await expect(second.getByRole('button', { name: 'Pick Pretzels' })).toBeEnabled();
+  await expect(second.getByRole('button', { name: 'Pick Magwinya' })).toBeEnabled();
+  await expect(second.getByRole('button', { name: 'Pick Fried mopane worms' })).toBeDisabled();
+  await second.getByRole('button', { name: 'Pick Pretzels' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Pretzels is saved.');
+  await expect(page.locator('.score strong')).toHaveText(['0', '0', '1', ...Array(6).fill('0')]);
+  await expect(page.getByRole('button', { name: 'Pick Fried mopane worms' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Pick Pretzels' })).toBeDisabled();
 });
 
 test('removing saved data updates the open scoreboard and a later tab', async ({ context, page }) => {
@@ -56,12 +62,15 @@ test('malformed external data blocks voting without presenting a stale result as
     choice: 'pretzels', totals: { chips: 0, popcorn: 0, pretzels: 1 },
   })));
   await expect(page.getByRole('status')).toContainText('Pretzels');
-  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Pick Pretzels' })).toBeDisabled();
   await expect(page.locator('.score strong')).toHaveText(['0', '0', '1', ...Array(6).fill('0')]);
 });
 
-test('simultaneous Dutch and Botswana snack votes converge on the one saved result', async ({ context, page }) => {
+test('simultaneous Dutch and Botswana snack replacements converge on the one saved result', async ({ context, page }) => {
   await openSynced(page);
+  await page.getByRole('button', { name: 'Pick Popcorn' }).click();
+  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
   const second = await context.newPage();
   await openSynced(second);
   const holder = await context.newPage();
@@ -76,18 +85,19 @@ test('simultaneous Dutch and Botswana snack votes converge on the one saved resu
     page.getByRole('button', { name: 'Pick Magwinya' }).click(),
     second.getByRole('button', { name: 'Pick Bitterballen' }).click(),
   ]);
-  await expect(page.getByRole('button', { name: 'Pick Magwinya' })).toBeDisabled();
-  await expect(second.getByRole('button', { name: 'Pick Bitterballen' })).toBeDisabled();
-  expect(await holder.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBeNull();
-  await holder.evaluate(() => window.releaseTestLock());
-  await expect(page.getByRole('status')).toContainText('is saved');
-  await expect(second.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
-  await expect(holder.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
+  for (const tab of [page, second]) {
+    for (const pick of await tab.getByRole('button', { name: /^Pick / }).all()) {
+      await expect(pick).toBeDisabled();
+    }
+  }
+  expect(await holder.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')).choice)).toBe('popcorn');
+  const saved = await holder.evaluate(() => {
+    window.releaseTestLock();
+    return navigator.locks.request('snack-court-scoreboard', () =>
+      JSON.parse(localStorage.getItem('snack-court-scoreboard')));
+  });
   const third = await context.newPage();
   await openSynced(third);
-  await expect(third.getByRole('status')).toHaveText(await page.getByRole('status').textContent());
-  expect((await third.locator('.score strong').allTextContents()).sort()).toEqual([...Array(8).fill('0'), '1']);
-  const saved = await third.evaluate(() => JSON.parse(localStorage.getItem('snack-court-scoreboard')));
   expect(['magwinya', 'bitterballen']).toContain(saved.choice);
   expect(saved.totals).toEqual({
     chips: 0, popcorn: 0, pretzels: 0, stroopwafels: 0, bitterballen: 0, kroketten: 0,
@@ -95,12 +105,18 @@ test('simultaneous Dutch and Botswana snack votes converge on the one saved resu
     [saved.choice]: 1,
   });
   const name = saved.choice === 'magwinya' ? 'Magwinya' : 'Bitterballen';
-  await expect(third.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+  for (const tab of [page, second, holder, third]) {
+    await expect(tab.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+    expect((await tab.locator('.score strong').allTextContents()).sort()).toEqual([...Array(8).fill('0'), '1']);
+  }
   const winner = third.locator(`[data-snack="${saved.choice}"]`);
   await expect(winner.locator('.chosen')).toBeVisible();
   await expect(winner.locator('.score strong')).toHaveText('1');
-  await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeDisabled();
-  await expect(second.getByRole('button', { name: 'Pick Kroketten' })).toBeDisabled();
+  for (const tab of [page, second, holder, third]) {
+    await expect(tab.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
+    await expect(tab.locator(`[data-snack="${saved.choice}"] button`)).toBeDisabled();
+    await expect(tab.locator('.chosen:visible')).toHaveCount(1);
+  }
 });
 
 test('storage changes cannot enable a ballot while a vote waits for coordination', async ({ context, page }) => {

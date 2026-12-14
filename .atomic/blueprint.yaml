@@ -1,0 +1,20 @@
+initialize:
+  - name: Check Node.js runtime (24 used for sandbox browser)
+    run: node --version
+maintenance:
+  - name: Install project dependencies
+    run: npm install --registry=https://registry.npmjs.org
+  - name: Install an unprivileged sandbox test browser
+    run: |
+      npm install --prefix .test-runtime --no-save @sparticuz/chromium@158.0.1 --registry=https://registry.npmjs.org
+      node --input-type=module -e "import chromium from './.test-runtime/node_modules/@sparticuz/chromium/build/index.js'; console.log(await chromium.executablePath());"
+knowledge:
+  - name: lint
+    contents: No lint script is configured. Run node --check on changed JavaScript files and git diff --check.
+  - name: test
+    contents: |
+      npm test uses installed Microsoft Edge by default. In the unprivileged sandbox, run:
+      NO_PROXY=127.0.0.1,localhost NODE_USE_ENV_PROXY=0 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(node --input-type=module -e "import chromium from './.test-runtime/node_modules/@sparticuz/chromium/build/index.js'; console.log(await chromium.executablePath());")" npm test -- --workers=2
+      Playwright owns port 4173; stop any manual server before testing. The sandbox browser is Chromium, not Edge.
+  - name: build
+    contents: No build step. GitHub Pages packages index.html, style.css, app.js, and tab-sync.js. Bump changed assets' query versions in index.html to prevent stale cached code.
