@@ -12,10 +12,6 @@ window.addEventListener('storage', event => {
     }
     render(record);
   } catch (error) {
-    fail(error);
-    for (const row of document.querySelectorAll('[data-snack]')) {
-      row.querySelector('.score strong').textContent = '—';
-      row.querySelector('.chosen').hidden = true;
-    }
+    fail(error, true);
   }
 });

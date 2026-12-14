@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 const snacks = [
   ['chips', 'Potato chips'],
@@ -43,11 +43,13 @@ async function expectBallot(page, choice) {
 }
 
 async function expectSavedVote(page, id, name) {
-  await expect(page.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+  await expect(page.getByRole('status')).toContainText(`Your vote for ${name} is saved.`);
   await expectBallot(page, id);
   expect(JSON.parse(await storedRecord(page))).toEqual({
     choice: id,
     totals: { ...nineZeroTotals, [id]: 1 },
+    selectionDay: '2026-12-14',
+    snackDate: '2026-12-15',
   });
 }
 
@@ -64,7 +66,7 @@ test('a snack choice can be replaced repeatedly without accumulating votes', asy
 test('a fresh browser shows exactly nine snacks with accessible Pick controls', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The scoreboard.' })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Your browser has not voted yet.');
+  await expect(page.getByRole('status')).toContainText('Your browser has not voted yet.');
   await expectBallot(page, null);
 });
 
@@ -91,7 +93,7 @@ for (const [lineup, totals, nextId, nextName] of [
       await page.reload();
 
       const name = snacks.find(([id]) => id === choice)?.[1];
-      await expect(page.getByRole('status')).toHaveText(name
+      await expect(page.getByRole('status')).toContainText(name
         ? `Your vote for ${name} is saved.`
         : 'Your browser has not voted yet.');
       await expectBallot(page, choice);
@@ -261,14 +263,16 @@ for (const [description, raw] of [
 }
 
 test('saved vote survives a new browser session with retained storage', async ({ browser }) => {
-  const first = await browser.newContext();
+  const first = await browser.newContext({ timezoneId: 'UTC', locale: 'en-US' });
+  await first.clock.install({ time: new Date('2026-12-14T12:00:00Z') });
   const page = await first.newPage();
   await page.goto('/');
   await page.getByRole('button', { name: 'Pick Stroopwafels' }).click();
   await expect(page.getByRole('status')).toContainText('Stroopwafels');
   const storageState = await first.storageState();
   await first.close();
-  const next = await browser.newContext({ storageState });
+  const next = await browser.newContext({ storageState, timezoneId: 'UTC', locale: 'en-US' });
+  await next.clock.install({ time: new Date('2026-12-14T12:00:00Z') });
   const returned = await next.newPage();
   await returned.goto('/');
   await expect(returned.getByRole('status')).toContainText('Stroopwafels');
@@ -284,7 +288,7 @@ for (const [index, [id, name]] of snacks.entries()) {
     for (let position = 0; position <= index; position++) await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: `Pick ${name}` })).toBeFocused();
     await page.keyboard.press(index % 2 === 0 ? 'Enter' : 'Space');
-    await expect(page.getByRole('status')).toHaveText(`Your vote for ${name} is saved.`);
+    await expect(page.getByRole('status')).toContainText(`Your vote for ${name} is saved.`);
     await expect(page.locator(`[data-snack="${id}"] .score strong`)).toHaveText('1');
     await expect(page.locator(`[data-snack="${id}"] .chosen`)).toBeVisible();
   });
@@ -331,7 +335,7 @@ for (const width of [280, 320, 1280]) {
       await expect(page.getByRole('button', { name: `Pick ${name}`, exact: true })).toBeFocused();
     }
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+    await expect(page.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
     await expect(page.locator('[data-snack="fried-mopane-worms"]').getByText('Your pick')).toBeVisible();
     await expectScoreboardFits(page);
   });

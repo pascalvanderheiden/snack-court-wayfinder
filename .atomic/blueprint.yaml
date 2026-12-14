@@ -16,5 +16,6 @@ knowledge:
       npm test uses installed Microsoft Edge by default. In the unprivileged sandbox, run:
       NO_PROXY=127.0.0.1,localhost NODE_USE_ENV_PROXY=0 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(node --input-type=module -e "import chromium from './.test-runtime/node_modules/@sparticuz/chromium/build/index.js'; console.log(await chromium.executablePath());")" npm test -- --workers=2
       Playwright owns port 4173; stop any manual server before testing. The sandbox browser is Chromium, not Edge.
+      Daily-window cases are in tests/daily-window.spec.js and control the browser clock and timezone. Other tests use tests/fixtures.js to pin the calendar to December 14, 2026 in UTC.
   - name: build
     contents: No build step. GitHub Pages packages index.html, style.css, app.js, and tab-sync.js. Bump changed assets' query versions in index.html to prevent stale cached code.

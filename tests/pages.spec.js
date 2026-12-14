@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const path = require('node:path');
 
 test('the deployed scoreboard works beneath a GitHub Pages project path', async ({ page }) => {
@@ -22,7 +22,7 @@ test('the deployed scoreboard works beneath a GitHub Pages project path', async 
   await expect(page.getByRole('listitem').first()).toHaveCSS('display', 'grid');
   await expect(page.locator('.brand')).toHaveAttribute('href', './');
   await page.getByRole('button', { name: 'Pick Fried mopane worms' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
 });

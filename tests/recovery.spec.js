@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 
 test('a visitor deliberately resets an inconsistent nine-snack scoreboard and can vote', async ({ page }) => {
   const raw = JSON.stringify({
@@ -20,9 +20,9 @@ test('a visitor deliberately resets an inconsistent nine-snack scoreboard and ca
   expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBeNull();
   await expect(page.locator('.score strong')).toHaveText(Array(9).fill('0'));
   await page.getByRole('button', { name: 'Pick Fried mopane worms' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Fried mopane worms is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Fried mopane worms is saved.');
   await expect(page.getByRole('button', { name: 'Pick Kroketten' })).toBeEnabled();
 });
 
@@ -43,7 +43,7 @@ test('retry restores voting after blocked storage becomes available', async ({ p
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('status')).toContainText('has not voted');
   await page.getByRole('button', { name: 'Pick Kroketten' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Kroketten is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Kroketten is saved.');
 });
 
 test('a storage error named invalid never offers to erase a valid vote', async ({ page }) => {
@@ -96,9 +96,9 @@ test('retry after a failed write never reports an unsaved vote', async ({ page }
   await expect(page.getByRole('status')).toContainText('has not voted');
   expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBeNull();
   await page.getByRole('button', { name: 'Pick Magwinya' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Magwinya is saved.');
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Magwinya is saved.');
 });
 
 test('failed replacement preserves the saved choice and retry restores replacement controls', async ({ page }) => {
@@ -112,7 +112,7 @@ test('failed replacement preserves the saved choice and retry restores replaceme
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Pick Popcorn', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved.');
   const saved = await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'));
   await page.evaluate(() => { window.writeBlocked = true; });
   await page.getByRole('button', { name: 'Pick Magwinya', exact: true }).click();
@@ -126,15 +126,15 @@ test('failed replacement preserves the saved choice and retry restores replaceme
   }
   await page.evaluate(() => { window.writeBlocked = false; });
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Popcorn is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Popcorn is saved.');
   await expect(page.getByRole('button', { name: 'Pick Popcorn', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Pick Magwinya', exact: true })).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
   await page.getByRole('button', { name: 'Pick Magwinya', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Magwinya is saved.');
   await expect(page.locator('.score strong')).toHaveText([...Array(6).fill('0'), '1', '0', '0']);
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Magwinya is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Magwinya is saved.');
   await expect(page.getByRole('button', { name: 'Pick Popcorn', exact: true })).toBeEnabled();
 });
 
@@ -156,7 +156,7 @@ test('retry checks that failed coordination is available again', async ({ page }
   await page.getByRole('button', { name: 'Retry' }).click();
   await expect(page.getByRole('status')).toContainText('has not voted');
   await page.getByRole('button', { name: 'Pick Phaphatha' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Phaphatha is saved.');
 });
 
 test('keyboard retry recovers when initially unavailable coordination returns', async ({ page }) => {
@@ -205,12 +205,12 @@ test('reset waits for coordination and preserves a concurrent valid vote', async
     window.releaseLock();
     await window.lockDone;
   }, saved);
-  await expect(page.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Phaphatha is saved.');
   await expect(page.getByRole('button', { name: 'Reset unreadable scoreboard' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pick Popcorn' })).toBeEnabled();
   expect(await page.evaluate(() => localStorage.getItem('snack-court-scoreboard'))).toBe(saved);
   await other.reload();
-  await expect(other.getByRole('status')).toHaveText('Your vote for Phaphatha is saved.');
+  await expect(other.getByRole('status')).toContainText('Your vote for Phaphatha is saved.');
 });
 
 test('an inconsistent record stays intact when reset fails, then can be recovered', async ({ page }) => {
@@ -237,7 +237,7 @@ test('an inconsistent record stays intact when reset fails, then can be recovere
   await page.getByRole('button', { name: 'Reset unreadable scoreboard' }).click();
   await expect(page.getByRole('status')).toContainText('has not voted');
   await page.getByRole('button', { name: 'Pick Stroopwafels' }).click();
-  await expect(page.getByRole('status')).toHaveText('Your vote for Stroopwafels is saved.');
+  await expect(page.getByRole('status')).toContainText('Your vote for Stroopwafels is saved.');
 });
 
 test('reset does not discard data when coordination fails', async ({ page }) => {
